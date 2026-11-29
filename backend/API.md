@@ -1,18 +1,43 @@
-# API Contract (frontend and backend agree on this)
+# Nova Threads API Reference
 
-Base URL: `http://localhost:4000/api`
-All bodies are JSON. Only two verbs: POST to create, GET to read.
+This document is the contract between the frontend and backend.
 
-## Envelope
+- **Base URL:** `http://localhost:4000/api`
+- **Format:** JSON request and response bodies (`Content-Type: application/json`)
+- **IDs:** strings
+- **Dates:** ISO 8601 strings in UTC
+- **Methods:** `GET` to read, `POST` to create. Threads and posts cannot be edited or deleted.
 
-Every success: `{ "data": ... }`
-Every error: `{ "error": { "code": "VALIDATION" | "NOT_FOUND" | "SERVER", "message": "..." } }`
+---
 
-IDs are strings. Dates are ISO 8601 strings in UTC.
+## Response format
 
-## Objects
+Every successful response wraps its payload in `data`:
+
+```json
+{ "data": { } }
+```
+
+Every error response has the same shape:
+
+```json
+{ "error": { "code": "VALIDATION", "message": "topic is required" } }
+```
+
+| HTTP status | `code` | When |
+|---|---|---|
+| `400` | `VALIDATION` | Missing or invalid input |
+| `404` | `NOT_FOUND` | Unknown thread ID or route |
+| `500` | `SERVER` | Unexpected server error |
+
+The `message` is human-readable and safe to display to users.
+
+---
+
+## Data models
 
 ### Thread
+
 ```json
 {
   "id": "6730f1c2a9e4b1d2c3f40a11",
@@ -25,9 +50,19 @@ IDs are strings. Dates are ISO 8601 strings in UTC.
   "updatedAt": "2026-11-10T23:41:00.000Z"
 }
 ```
-Limits: topic 1 to 120 chars (required), body up to 5000 chars (optional), author 1 to 40 chars (required).
 
-### Post (a message inside a thread)
+| Field | Type | Rules |
+|---|---|---|
+| `topic` | string | Required, 1–120 characters (trimmed) |
+| `body` | string | Optional, up to 5000 characters, default `""` |
+| `author` | string | Required, 1–40 characters |
+| `postCount` | number | Number of replies (server-managed) |
+| `lastActivityAt` | date | Creation time, or time of the latest reply (server-managed) |
+
+### Post
+
+A reply inside a thread.
+
 ```json
 {
   "id": "6730f9e0a9e4b1d2c3f40a2b",
@@ -37,43 +72,125 @@ Limits: topic 1 to 120 chars (required), body up to 5000 chars (optional), autho
   "createdAt": "2026-11-10T23:41:00.000Z"
 }
 ```
-Limits: body 1 to 5000 chars (required), author 1 to 40 chars (required).
+
+| Field | Type | Rules |
+|---|---|---|
+| `body` | string | Required, 1–5000 characters (trimmed) |
+| `author` | string | Required, 1–40 characters |
+
+---
 
 ## Endpoints
 
-| Method | Path | Request body | Response `data` |
+### `GET /threads`
+
+Lists threads, most recent activity first.
+
+| Query parameter | Default | Description |
+|---|---|---|
+| `limit` | `20` | Page size, from 1 to 50 |
+| `before` | none | ISO date cursor; returns threads with `lastActivityAt` earlier than this |
+
+**200 OK**
+
+```json
+{
+  "data": [ /* Thread, ... */ ],
+  "nextCursor": "2026-11-10T21:02:44.000Z"
+}
+```
+
+To load the next page, pass `nextCursor` as `before`. `nextCursor` is `null` when there are no more threads. An invalid `before` value returns `400`.
+
+### `POST /threads`
+
+Creates a thread and broadcasts `thread:new`.
+
+```json
+{ "topic": "Best study spots on campus", "body": "Falvey after 10pm?", "author": "will" }
+```
+
+**201 Created** → `{ "data": Thread }`
+**400** if `topic` or `author` is missing or too long.
+
+### `GET /threads/:id`
+
+Returns a thread and all of its posts, oldest first.
+
+**200 OK**
+
+```json
+{ "data": { "thread": { /* Thread */ }, "posts": [ /* Post, ... */ ] } }
+```
+
+**404** if the ID is malformed or the thread does not exist.
+
+### `POST /threads/:id/posts`
+
+Adds a reply, increments the thread's `postCount`, updates its `lastActivityAt`, and broadcasts `post:new` to the thread's room.
+
+```json
+{ "author": "sam", "body": "Third floor quiet zone" }
+```
+
+**201 Created** → `{ "data": Post }`
+**400** if `author` or `body` is missing or too long · **404** if the thread does not exist.
+
+### `GET /health`
+
+**200 OK** → `{ "data": { "ok": true } }`
+
+---
+
+## Real-time events (Socket.IO)
+
+Socket.IO runs on the same host and port as the API (`http://localhost:4000`).
+
+| Event | Direction | Payload | Description |
 |---|---|---|---|
-| GET | `/threads?limit=20&before=<ISO>` | none | `Thread[]`, newest activity first, plus top level `nextCursor` |
-| POST | `/threads` | `{ topic, body?, author }` | `Thread` (201) |
-| GET | `/threads/:id` | none | `{ thread: Thread, posts: Post[] }`, posts oldest first |
-| POST | `/threads/:id/posts` | `{ author, body }` | `Post` (201) |
-| GET | `/health` | none | `{ ok: true }` |
+| `thread:new` | server → all clients | `Thread` | A thread was created |
+| `thread:join` | client → server | thread ID (string) | Start receiving replies for a thread |
+| `thread:leave` | client → server | thread ID (string) | Stop receiving replies for a thread |
+| `post:new` | server → clients in that thread | `Post` | A reply was posted |
 
-Paging the feed: pass the `nextCursor` value from the last response as `before`. `nextCursor` is `null` when there is nothing more.
+### Client example
 
-## Live updates (Socket.IO, same port)
-
-| Event | Direction | Payload | When |
-|---|---|---|---|
-| `thread:new` | server to all clients | `Thread` | someone creates a thread |
-| `thread:join` | client to server | thread id string | user opens a thread page |
-| `thread:leave` | client to server | thread id string | user leaves a thread page |
-| `post:new` | server to clients in that thread | `Post` | someone posts in the thread |
-
-Frontend snippet:
 ```js
 import { io } from "socket.io-client";
+
 const socket = io("http://localhost:4000");
-socket.on("thread:new", (t) => addToFeed(t));
+
+// Feed
+socket.on("thread:new", (thread) => addToFeed(thread));
+
+// Thread page
 socket.emit("thread:join", threadId);
-socket.on("post:new", (p) => appendPost(p));
+socket.on("post:new", (post) => appendPost(post));
+// on leaving the page:
+socket.emit("thread:leave", threadId);
 ```
 
-## Run it
+### Client guidelines
 
+- **Deduplicate by `id`.** The author of a thread or post receives it twice: once in the POST response and once as a live event.
+- **Re-join after reconnecting.** Room membership is lost when a socket disconnects. On `connect`, emit `thread:join` again and re-fetch the thread to pick up events missed while offline.
+- **Feed counters are not live.** `post:new` goes only to clients in that thread's room, so a thread's `postCount` on the feed updates on the next `GET /threads`.
+
+---
+
+## Example requests
+
+```bash
+# Create a thread
+curl -X POST http://localhost:4000/api/threads \
+  -H "Content-Type: application/json" \
+  -d '{"topic":"Best study spots","author":"will"}'
+
+# List the feed
+curl "http://localhost:4000/api/threads?limit=10"
+
+# Reply
+curl -X POST http://localhost:4000/api/threads/<id>/posts \
+  -H "Content-Type: application/json" \
+  -d '{"author":"sam","body":"Third floor quiet zone"}'
 ```
-npm install
-cp .env.example .env   # put your Atlas URI in MONGODB_URI
-npm run dev
-```
-With no `MONGODB_URI`, it starts an in memory Mongo so you can develop without Atlas (data resets on restart).
