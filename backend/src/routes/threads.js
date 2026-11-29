@@ -9,8 +9,13 @@ const bad = (res, code, message, status = 400) =>
 // GET /api/threads?limit=20&before=<ISO date>
 router.get("/", async (req, res, next) => {
   try {
-    const limit = Math.min(parseInt(req.query.limit) || 20, 50);
-    const filter = req.query.before ? { lastActivityAt: { $lt: new Date(req.query.before) } } : {};
+    const limit = Math.max(1, Math.min(parseInt(req.query.limit) || 20, 50));
+    let filter = {};
+    if (req.query.before) {
+      const before = new Date(req.query.before);
+      if (isNaN(before)) return bad(res, "VALIDATION", "before must be an ISO date");
+      filter = { lastActivityAt: { $lt: before } };
+    }
     const threads = await Thread.find(filter).sort({ lastActivityAt: -1 }).limit(limit);
     const nextCursor = threads.length === limit ? threads.at(-1).lastActivityAt.toISOString() : null;
     res.json({ data: threads, nextCursor });
@@ -47,10 +52,13 @@ router.post("/:id/posts", async (req, res, next) => {
     const { author, body } = req.body || {};
     if (!author?.trim()) return bad(res, "VALIDATION", "author is required");
     if (!body?.trim()) return bad(res, "VALIDATION", "body is required");
+    // check limits before touching the thread so a rejected post can't bump postCount
+    if (author.trim().length > 40) return bad(res, "VALIDATION", "author must be at most 40 characters");
+    if (body.trim().length > 5000) return bad(res, "VALIDATION", "body must be at most 5000 characters");
     const thread = await Thread.findByIdAndUpdate(
       req.params.id,
       { $inc: { postCount: 1 }, $set: { lastActivityAt: new Date() } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!thread) return bad(res, "NOT_FOUND", "thread not found", 404);
     const post = await Post.create({ threadId: thread._id, author, body });

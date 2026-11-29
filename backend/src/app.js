@@ -1,9 +1,9 @@
 const express = require("express");
 const cors = require("cors");
 
-function buildApp(io) {
+// server.js sets app.set("io", io) once Socket.IO is attached
+function buildApp() {
   const app = express();
-  app.set("io", io);
   app.use(cors({ origin: process.env.CLIENT_ORIGIN || "*" }));
   app.use(express.json({ limit: "100kb" }));
 
