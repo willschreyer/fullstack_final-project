@@ -2,7 +2,7 @@
 
 A real-time discussion board for the Villanova community. Users start **threads** on a topic, reply to them, and see new threads and replies appear live, with no page refresh.
 
-Built with **React**, **Tailwind CSS**, **Node.js / Express**, **MongoDB Atlas**, and **Socket.IO**.
+Built with **React**, **Node.js / Express**, **MongoDB Atlas**, and **Socket.IO**.
 
 ---
 
@@ -13,16 +13,15 @@ Built with **React**, **Tailwind CSS**, **Node.js / Express**, **MongoDB Atlas**
 - **Edit and delete**: change or remove your own threads and replies.
 - **Validation**: forms are checked in the browser and again on the server, with messages under each field.
 - **Live updates**: new threads appear in everyone's feed instantly; replies appear for everyone viewing that thread.
-- **Paginated feed**: threads are sorted by most recent activity, with cursor-based "Load more".
 - **Display names**: lightweight identity with no sign-up; the name is stored in the browser.
 - **Resilient UI**: loading, empty, and error states; automatic recovery after a lost connection.
-- **Responsive**: single-column mobile layout, sidebar on desktop, Villanova navy and blue theme.
+- **Simple layout**: one column that works on phones and desktops, in Villanova navy and blue.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, Vite, Tailwind CSS v4, React Router, socket.io-client |
+| Frontend | React 19, Vite, plain CSS, React Router, socket.io-client |
 | Backend | Node.js, Express 5, Mongoose 9, Socket.IO 4 |
 | Database | MongoDB Atlas (in-memory MongoDB for local development) |
 
@@ -46,7 +45,7 @@ All writes go through REST so validation lives in one place. After a write succe
 fullstack_final-project/
 ├── backend/      Express + Socket.IO API      → backend/README.md
 │   └── API.md    Full API contract (REST + live events)
-└── frontend/     React + Tailwind client      → frontend/README.md
+└── frontend/     React client                 → frontend/README.md
 ```
 
 ## Getting started
