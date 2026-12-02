@@ -1,64 +1,113 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUser } from "../context/UserContext";
+import { LIMITS, validateName } from "../lib/validation";
 
 export default function NameModal() {
-  const { name, editing } = useUser();
-  if (name && !editing) return null;
-  // key remounts the form each time it opens, so the input starts with the current name
-  return <NameForm key={editing ? "edit" : "new"} />;
-}
-
-function NameForm() {
-  const { name, setName, setEditing } = useUser();
+  const { name, setName, editing, setEditing } = useUser();
+  const open = !name || editing;
+  const dialogRef = useRef(null);
   const [value, setValue] = useState(name);
+  const [error, setError] = useState("");
 
-  const len = value.trim().length;
-  const valid = len > 0 && len <= 40;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (open && !dialog.open) {
+      setValue(name);
+      setError("");
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  }, [open, name]);
+
+  const close = () => setEditing(false);
 
   const submit = (e) => {
     e.preventDefault();
-    if (!valid) return;
+    const problem = validateName(value);
+    if (problem) return setError(problem);
     setName(value);
-    setEditing(false);
+    close();
   };
 
+  const onCancel = (e) => {
+    if (!name) e.preventDefault();
+    else close();
+  };
+
+  const len = value.trim().length;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-nova-navy/60 p-4 backdrop-blur-sm">
-      <form onSubmit={submit} className="animate-pop-in w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border-2 border-nova-blue bg-nova-navy text-xl font-extrabold text-white">
+    <dialog
+      ref={dialogRef}
+      onCancel={onCancel}
+      aria-labelledby="name-title"
+      aria-describedby="name-desc"
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-0 shadow-xl backdrop:bg-nova-navy/60 backdrop:backdrop-blur-sm"
+    >
+      <form onSubmit={submit} noValidate className="animate-pop-in p-6">
+        <div
+          aria-hidden="true"
+          className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border-2 border-nova-blue bg-nova-navy text-xl font-extrabold text-white"
+        >
           V
         </div>
-        <h2 className="text-xl font-bold text-nova-navy">
+        <h2 id="name-title" className="text-xl font-bold text-nova-navy">
           {name ? "Change your name" : "Welcome to Nova Threads"}
         </h2>
-        <p className="mt-1 text-sm text-slate-500">Pick the name other Wildcats will see on your posts.</p>
+        <p id="name-desc" className="mt-1 text-sm text-slate-600">
+          Pick the name other Wildcats will see on your posts.
+        </p>
+
+        <label htmlFor="name-input" className="mt-4 block text-sm font-semibold text-slate-700">
+          Display name
+        </label>
         <input
+          id="name-input"
           autoFocus
+          autoComplete="nickname"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          maxLength={40}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setError("");
+          }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "name-error name-count" : "name-count"}
+          aria-required="true"
           placeholder="e.g. Will D."
-          className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-nova-blue focus:ring-2 focus:ring-nova-blue/30"
+          className={`mt-1 w-full rounded-lg border px-3 py-2 ${error ? "border-red-600" : "border-slate-400"}`}
         />
-        <div className="mt-1 text-right text-xs text-slate-400">{len}/40</div>
-        <div className="mt-3 flex justify-end gap-2">
+        <div className="mt-1 flex items-start justify-between gap-2">
+          {error ? (
+            <p id="name-error" className="text-sm font-medium text-red-700">
+              {error}
+            </p>
+          ) : (
+            <span />
+          )}
+          <span id="name-count" className={`text-xs ${len > LIMITS.author ? "font-semibold text-red-700" : "text-slate-500"}`}>
+            {len}/{LIMITS.author}
+          </span>
+        </div>
+
+        <div className="mt-4 flex justify-end gap-2">
           {name && (
             <button
               type="button"
-              onClick={() => setEditing(false)}
-              className="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+              onClick={close}
+              className="rounded-full px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
             >
               Cancel
             </button>
           )}
           <button
-            disabled={!valid}
-            className="rounded-full bg-nova-navy px-5 py-2 text-sm font-semibold text-white transition hover:bg-nova-navy-dark disabled:cursor-not-allowed disabled:opacity-40"
+            type="submit"
+            className="rounded-full bg-nova-navy px-5 py-2 text-sm font-semibold text-white transition hover:bg-nova-navy-dark"
           >
             {name ? "Save" : "Let's go"}
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }

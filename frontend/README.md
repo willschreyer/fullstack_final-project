@@ -48,10 +48,23 @@ The backend's `CLIENT_ORIGIN` must match the URL the frontend is served from.
 |---|---|
 | **Name prompt** | On first visit, asks for a display name (1–40 characters). It is stored in `localStorage` and sent as `author`. Change it any time from the navbar. |
 | **Feed** (`/`) | Composer for new threads, thread cards with author, time, and reply count, and cursor-based **Load more**. New threads from other users appear at the top in real time. |
-| **Thread** (`/t/:id`) | Full thread, replies oldest first, and a reply box pinned at the bottom. New replies appear live and scroll into view. |
+| **Thread** (`/t/:id`) | Full thread, replies oldest first, and a reply box pinned at the bottom. New replies appear live and scroll into view. You can edit or delete your own thread and replies. |
 | **Status** | A **Live / Offline** badge shows the Socket.IO connection state. |
 
-Also included: loading, empty, and error states with retry; a "Thread not found" page; character counters that enforce the API limits; and **Ctrl/⌘ + Enter** to post.
+Also included: loading, empty, and error states with retry; a "Thread not found" page; and **Ctrl/⌘ + Enter** to post.
+
+## Validation
+
+Forms are checked in the browser with the same limits the API uses (`src/lib/validation.js`). Errors show under the field, the field is marked `aria-invalid`, and focus moves to the first problem. If the server still rejects the request, its per-field messages are shown in the same place.
+
+## Accessibility
+
+- Semantic landmarks (`header`, `nav`, `main`, `aside`), one `h1` per page, and a skip link
+- Every input has a label; errors are linked with `aria-describedby`
+- The name prompt is a native modal `<dialog>` (focus is trapped, Esc closes it)
+- Visible focus outline on every control; text meets WCAG AA contrast
+- New replies from others are announced through a polite live region
+- Animations are turned off for users who prefer reduced motion
 
 ## Project structure
 
@@ -68,19 +81,21 @@ frontend/
     │   └── ThreadPage.jsx    Thread view, replies, room join/leave, live post:new
     ├── components/
     │   ├── Navbar.jsx        Brand bar and current user
-    │   ├── NameModal.jsx     Display-name prompt
+    │   ├── NameModal.jsx     Display-name dialog
     │   ├── Composer.jsx      Shared thread/reply form with validation
     │   ├── ThreadCard.jsx    Feed item
-    │   ├── PostItem.jsx      Reply item
+    │   ├── PostItem.jsx      Reply item with inline edit
+    │   ├── OwnerActions.jsx  Edit / Delete buttons for your own content
     │   ├── Avatar.jsx        Initials avatar, color derived from name
     │   ├── LiveBadge.jsx     Connection indicator
     │   └── States.jsx        Spinner, ErrorBox, EmptyState
     ├── context/
     │   └── UserContext.jsx   Display name (persisted in localStorage)
     └── lib/
-        ├── api.js            REST client: unwraps { data }, throws API error messages
-        ├── socket.js         Shared Socket.IO connection and useSocketConnected()
-        └── time.js           Relative timestamps and dedupe helper
+        ├── api.js            REST client: unwraps { data }, throws errors with field messages
+        ├── socket.js         Shared Socket.IO connection and hooks
+        ├── validation.js     Client-side form rules
+        └── time.js           Relative timestamps
 ```
 
 ## Theme
@@ -102,7 +117,7 @@ Typography uses **Inter**, falling back to the system font stack.
 - **Deduplication.** Your own thread or reply arrives both in the POST response and as a live event; lists merge by `id`, so it appears once.
 - **Rooms.** The thread page emits `thread:join` on open and `thread:leave` on close.
 - **Reconnect recovery.** After a dropped connection, the thread page re-joins its room and re-fetches, and the feed re-fetches its first page, so nothing posted while offline is missed.
-- **Known limitation.** Reply counts on feed cards refresh when the feed reloads, not live, because the backend sends `post:new` only to clients viewing that thread.
+- **Edits and deletes** are live too: `thread:updated`, `thread:deleted`, `post:updated`, and `post:deleted` keep every open window in sync, including reply counts on the feed.
 
 ## Testing manually
 

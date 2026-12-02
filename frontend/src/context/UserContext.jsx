@@ -16,12 +16,12 @@ export function UserProvider({ children }) {
   const [editing, setEditing] = useState(false);
 
   const setName = (value) => {
-    const clean = value.trim().slice(0, 40);
+    const clean = value.trim();
     setNameState(clean);
     try {
       localStorage.setItem(KEY, clean);
     } catch {
-      /* storage blocked: keep it in memory only */
+      // storage can be blocked in private mode; the name still works for this session
     }
   };
 

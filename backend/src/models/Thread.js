@@ -1,12 +1,29 @@
-const { Schema, model } = require("mongoose");
+import { Schema, model } from "mongoose";
+import { LIMITS } from "../validation/rules.js";
 
 const threadSchema = new Schema(
   {
-    topic: { type: String, required: true, trim: true, maxlength: 120 },
-    body: { type: String, default: "", trim: true, maxlength: 5000 },
-    author: { type: String, required: true, trim: true, maxlength: 40 },
-    postCount: { type: Number, default: 0 },
+    topic: {
+      type: String,
+      trim: true,
+      required: [true, "Topic is required"],
+      maxlength: [LIMITS.topic, `Topic must be at most ${LIMITS.topic} characters`],
+    },
+    body: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: [LIMITS.body, `Details must be at most ${LIMITS.body} characters`],
+    },
+    author: {
+      type: String,
+      trim: true,
+      required: [true, "Name is required"],
+      maxlength: [LIMITS.author, `Name must be at most ${LIMITS.author} characters`],
+    },
+    postCount: { type: Number, default: 0, min: 0 },
     lastActivityAt: { type: Date, default: Date.now },
+    editedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -22,4 +39,4 @@ threadSchema.set("toJSON", {
   },
 });
 
-module.exports = model("Thread", threadSchema);
+export default model("Thread", threadSchema);

@@ -2,8 +2,7 @@ import { io } from "socket.io-client";
 import { useEffect, useState } from "react";
 import { API_URL } from "./api";
 
-// One shared connection for the whole app.
-export const socket = io(API_URL, { autoConnect: true });
+export const socket = io(API_URL);
 
 export function useSocketConnected() {
   const [connected, setConnected] = useState(socket.connected);
@@ -20,4 +19,12 @@ export function useSocketConnected() {
     };
   }, []);
   return connected;
+}
+
+export function useSocketEvents(handlers, deps) {
+  useEffect(() => {
+    const entries = Object.entries(handlers);
+    entries.forEach(([event, fn]) => socket.on(event, fn));
+    return () => entries.forEach(([event, fn]) => socket.off(event, fn));
+  }, deps);
 }

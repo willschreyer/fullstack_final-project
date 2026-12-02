@@ -16,9 +16,3 @@ export function timeAgo(iso) {
 export function fullDate(iso) {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
-
-// Merge items into a list, skipping ones whose id is already present.
-export function dedupeById(list) {
-  const seen = new Set();
-  return list.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
-}

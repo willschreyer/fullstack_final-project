@@ -10,6 +10,8 @@ Built with **React**, **Tailwind CSS**, **Node.js / Express**, **MongoDB Atlas**
 
 - **Threads**: start a conversation with a topic and optional details.
 - **Replies**: open a thread to read the full discussion and add to it.
+- **Edit and delete**: change or remove your own threads and replies.
+- **Validation**: forms are checked in the browser and again on the server, with messages under each field.
 - **Live updates**: new threads appear in everyone's feed instantly; replies appear for everyone viewing that thread.
 - **Paginated feed**: threads are sorted by most recent activity, with cursor-based "Load more".
 - **Display names**: lightweight identity with no sign-up; the name is stored in the browser.
@@ -28,7 +30,7 @@ Built with **React**, **Tailwind CSS**, **Node.js / Express**, **MongoDB Atlas**
 
 ```
  Browser (React, :5173)
-   │  REST  (create / read)          ┌──────────────────────────┐
+   │  REST  (CRUD)                   ┌──────────────────────────┐
    ├────────────────────────────────▶│  Express API   /api/*    │
    │                                 │                          │──▶ MongoDB Atlas
    │  WebSocket (live events)        │  Socket.IO     (same     │
@@ -36,7 +38,7 @@ Built with **React**, **Tailwind CSS**, **Node.js / Express**, **MongoDB Atlas**
                                      └──────────── :4000 ───────┘
 ```
 
-All writes go through REST so validation lives in one place. After a write succeeds, the server broadcasts a Socket.IO event: `thread:new` to all clients, and `post:new` to clients in that thread's room.
+All writes go through REST so validation lives in one place. After a write succeeds, the server broadcasts a Socket.IO event: thread events (`thread:new`, `thread:updated`, `thread:deleted`) go to all clients, and reply events (`post:new`, `post:updated`, `post:deleted`) go to clients in that thread's room.
 
 ## Project structure
 
