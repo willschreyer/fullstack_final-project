@@ -68,23 +68,27 @@ Base URL: `http://localhost:4000/api`
 | `GET` | `/threads?limit=20&before=<ISO date>` | Feed, most recent activity first (cursor-paginated) |
 | `POST` | `/threads` | Create a thread: `{ topic, author, body? }` |
 | `GET` | `/threads/:id` | A thread and all of its posts: `{ thread, posts }` |
+| `PATCH` | `/threads/:id` | Edit your thread: `{ author, topic?, body? }` |
+| `DELETE` | `/threads/:id` | Delete your thread and its replies: `{ author }` |
 | `POST` | `/threads/:id/posts` | Reply to a thread: `{ author, body }` |
+| `PATCH` | `/posts/:id` | Edit your reply: `{ author, body }` |
+| `DELETE` | `/posts/:id` | Delete your reply: `{ author }` |
 | `GET` | `/health` | Liveness check |
 
 **Response envelope**
 
 ```json
 { "data": ... }                                         // success
-{ "error": { "code": "VALIDATION", "message": "..." } } // failure
+{ "error": { "code": "VALIDATION", "message": "...", "fields": { ... } } } // failure
 ```
 
 **Live events (Socket.IO)**
 
 | Event | Direction | Description |
 |---|---|---|
-| `thread:new` | server → all clients | A thread was created |
+| `thread:new` / `thread:updated` / `thread:deleted` | server → all clients | A thread was created, changed, or removed |
 | `thread:join` / `thread:leave` | client → server | Subscribe to / unsubscribe from a thread |
-| `post:new` | server → clients in the thread | A reply was posted |
+| `post:new` / `post:updated` / `post:deleted` | server → clients in the thread | A reply was posted, edited, or removed |
 
 Full schemas, limits, and examples are in [API.md](API.md).
 
@@ -93,19 +97,35 @@ Full schemas, limits, and examples are in [API.md](API.md).
 ```
 backend/
 ├── src/
-│   ├── server.js          Startup: DB connection, HTTP server, Socket.IO rooms
-│   ├── app.js             Express app: CORS, JSON parsing, routes, error handling
-│   ├── models/
-│   │   ├── Thread.js      topic, body, author, postCount, lastActivityAt
-│   │   └── Post.js        threadId, author, body
-│   └── routes/
-│       └── threads.js     All /api/threads endpoints
+│   ├── server.js              Startup: DB, HTTP server, Socket.IO
+│   ├── app.js                 Express app: middleware, routes, error handling
+│   ├── config/db.js           Mongoose connection (Atlas or in-memory)
+│   ├── routes/                URL + HTTP method → middleware → controller
+│   │   ├── threads.js
+│   │   └── posts.js
+│   ├── controllers/           Read the request, call a service, send the response and live event
+│   │   ├── threadController.js
+│   │   └── postController.js
+│   ├── services/              Business logic and database access through the models
+│   │   ├── threadService.js
+│   │   └── postService.js
+│   ├── models/                Mongoose schemas
+│   │   ├── Thread.js
+│   │   └── Post.js
+│   ├── middleware/
+│   │   ├── validate.js        Runs validation rules and checks ObjectIds
+│   │   └── errors.js          404 handler and JSON error responses
+│   ├── validation/rules.js    Field rules shared by routes and models
+│   ├── realtime/socket.js     Socket.IO setup and broadcast()
+│   └── utils/HttpError.js     Error type carrying status, code, and field messages
 ├── API.md                 API contract
 └── .env.example           Environment template
 ```
 
 ## Design notes
 
+- **Layers**: the code is split into ES modules by layer: routes → controllers → services → models. Each layer only talks to the one below it.
+- **Validation in two places**: `validation/rules.js` checks every request before it reaches a controller and returns a message per field; the Mongoose schemas enforce the same limits as a last line of defense.
 - **Single port**: Express is passed to `http.createServer()` *before* Socket.IO attaches, so Socket.IO can intercept its own `/socket.io/` requests.
 - **Denormalized counters**: `postCount` and `lastActivityAt` are stored on each thread and updated atomically with `$inc` / `$set` when a reply is posted, so the feed never counts posts on read.
 - **Indexes**: `threads.lastActivityAt` (feed order) and `posts.{threadId, createdAt}` (thread view).

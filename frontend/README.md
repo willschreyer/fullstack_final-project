@@ -1,113 +1,49 @@
 # Nova Threads: Frontend
 
-The web client for Nova Threads: a social-style discussion feed with live updates and a Villanova theme. Built with **React 19**, **Vite**, **Tailwind CSS v4**, **React Router**, and **socket.io-client**.
-
----
-
-## Requirements
-
-- Node.js 20.19+ and npm
-- The [backend](../backend/README.md) running (default `http://localhost:4000`)
+React client for Nova Threads, built with **React 19**, **Vite**, **React Router**, **socket.io-client**, and plain CSS.
 
 ## Setup
+
+The [backend](../backend/README.md) must be running (default `http://localhost:4000`).
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**.
-
-To point the client at a different backend, create `.env`:
-
-```bash
-cp .env.example .env
-```
-
-```env
-VITE_API_URL=http://localhost:4000
-```
-
-| Variable | Default | Description |
-|---|---|---|
-| `VITE_API_URL` | `http://localhost:4000` | Backend base URL for REST and Socket.IO |
-
-The backend's `CLIENT_ORIGIN` must match the URL the frontend is served from.
-
-## Scripts
+Open **http://localhost:5173**. To use a different backend, copy `.env.example` to `.env` and set `VITE_API_URL`.
 
 | Command | Description |
 |---|---|
-| `npm run dev` | Development server with hot reload (port 5173) |
+| `npm run dev` | Development server (port 5173) |
 | `npm run build` | Production build to `dist/` |
-| `npm run preview` | Serve the production build locally |
+| `npm run preview` | Serve the production build |
+
+## Structure
+
+```
+src/
+├── main.jsx          Mounts the app inside the router
+├── App.jsx           Header, routes, and the display-name dialog
+├── api.js            fetch wrapper, Socket.IO connection, validation limits
+├── PostForm.jsx      One form used for new threads, replies, and edits
+├── styles.css        All styles
+└── pages/
+    ├── Feed.jsx      "/"       Start a thread, list the latest 50
+    └── Thread.jsx    "/t/:id"  Read, reply, edit and delete your own posts
+```
 
 ## Features
 
-| Screen | Behavior |
-|---|---|
-| **Name prompt** | On first visit, asks for a display name (1–40 characters). It is stored in `localStorage` and sent as `author`. Change it any time from the navbar. |
-| **Feed** (`/`) | Composer for new threads, thread cards with author, time, and reply count, and cursor-based **Load more**. New threads from other users appear at the top in real time. |
-| **Thread** (`/t/:id`) | Full thread, replies oldest first, and a reply box pinned at the bottom. New replies appear live and scroll into view. |
-| **Status** | A **Live / Offline** badge shows the Socket.IO connection state. |
-
-Also included: loading, empty, and error states with retry; a "Thread not found" page; character counters that enforce the API limits; and **Ctrl/⌘ + Enter** to post.
-
-## Project structure
-
-```
-frontend/
-├── index.html
-├── vite.config.js            React + Tailwind plugins
-└── src/
-    ├── main.jsx              Router and user provider
-    ├── App.jsx               Layout: navbar, routes, sidebar
-    ├── index.css             Tailwind import and theme tokens
-    ├── pages/
-    │   ├── FeedPage.jsx      Feed, pagination, live thread:new
-    │   └── ThreadPage.jsx    Thread view, replies, room join/leave, live post:new
-    ├── components/
-    │   ├── Navbar.jsx        Brand bar and current user
-    │   ├── NameModal.jsx     Display-name prompt
-    │   ├── Composer.jsx      Shared thread/reply form with validation
-    │   ├── ThreadCard.jsx    Feed item
-    │   ├── PostItem.jsx      Reply item
-    │   ├── Avatar.jsx        Initials avatar, color derived from name
-    │   ├── LiveBadge.jsx     Connection indicator
-    │   └── States.jsx        Spinner, ErrorBox, EmptyState
-    ├── context/
-    │   └── UserContext.jsx   Display name (persisted in localStorage)
-    └── lib/
-        ├── api.js            REST client: unwraps { data }, throws API error messages
-        ├── socket.js         Shared Socket.IO connection and useSocketConnected()
-        └── time.js           Relative timestamps and dedupe helper
-```
-
-## Theme
-
-Colors are defined as Tailwind theme tokens in `src/index.css` and used as normal utilities (`bg-nova-navy`, `text-nova-blue`, …).
-
-| Token | Value | Use |
-|---|---|---|
-| `nova-navy` | `#00205B` | Navbar, headings, primary buttons |
-| `nova-navy-dark` | `#001540` | Button hover |
-| `nova-blue` | `#13B5EA` | Accents, links, focus rings |
-| `nova-gray` | `#F4F6FA` | Page background |
-
-Typography uses **Inter**, falling back to the system font stack.
-
-## Real-time behavior
-
-- **One connection.** `lib/socket.js` creates a single Socket.IO client shared by the whole app.
-- **Deduplication.** Your own thread or reply arrives both in the POST response and as a live event; lists merge by `id`, so it appears once.
-- **Rooms.** The thread page emits `thread:join` on open and `thread:leave` on close.
-- **Reconnect recovery.** After a dropped connection, the thread page re-joins its room and re-fetches, and the feed re-fetches its first page, so nothing posted while offline is missed.
-- **Known limitation.** Reply counts on feed cards refresh when the feed reloads, not live, because the backend sends `post:new` only to clients viewing that thread.
+- **Display name**: asked for on first visit, saved in `localStorage`, changeable from the header.
+- **Create, read, update, delete**: start threads, reply, and edit or delete anything you posted.
+- **Live updates**: new, edited, and deleted threads and replies show up in every open window. After a lost connection the page reloads its data.
+- **Validation**: forms are checked in the browser with the same limits as the API. Errors appear under each field, and server-side field errors appear in the same place.
+- **Accessibility**: labelled inputs, errors linked with `aria-describedby`, a native modal `<dialog>`, a skip link, visible focus outlines, and a live region that announces new replies.
 
 ## Testing manually
 
 1. Start the backend and the frontend.
-2. Open the app in a normal window and in a private/incognito window (separate `localStorage`, so separate names).
-3. Create a thread in one window: it appears in the other window's feed immediately.
-4. Open the same thread in both windows and reply: the reply appears in both, once each.
-5. Stop the backend: the badge switches to **Offline**. Restart it: the app reconnects and catches up.
+2. Open the app in a normal window and a private window, and pick a different name in each.
+3. Create, reply, edit, and delete in one window and watch the other update.
+4. Try submitting an empty topic or reply to see the validation messages.
