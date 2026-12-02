@@ -1,22 +1,10 @@
-import { Schema, model, Types } from "mongoose";
-import { LIMITS } from "../validation/rules.js";
+const { Schema, model, Types } = require("mongoose");
 
 const postSchema = new Schema(
   {
     threadId: { type: Types.ObjectId, ref: "Thread", required: true, index: true },
-    author: {
-      type: String,
-      trim: true,
-      required: [true, "Name is required"],
-      maxlength: [LIMITS.author, `Name must be at most ${LIMITS.author} characters`],
-    },
-    body: {
-      type: String,
-      trim: true,
-      required: [true, "Reply is required"],
-      maxlength: [LIMITS.body, `Reply must be at most ${LIMITS.body} characters`],
-    },
-    editedAt: { type: Date, default: null },
+    author: { type: String, required: true, trim: true, maxlength: 40 },
+    body: { type: String, required: true, trim: true, maxlength: 5000 },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
@@ -33,4 +21,4 @@ postSchema.set("toJSON", {
   },
 });
 
-export default model("Post", postSchema);
+module.exports = model("Post", postSchema);

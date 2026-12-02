@@ -6,8 +6,7 @@ This document is the contract between the frontend and backend.
 - **Format:** JSON request and response bodies (`Content-Type: application/json`)
 - **IDs:** strings
 - **Dates:** ISO 8601 strings in UTC
-- **Methods:** `GET` to read, `POST` to create, `PATCH` to edit, `DELETE` to remove.
-- **Ownership:** there are no accounts. Edits and deletes must send the same `author` name that created the item, or the request is rejected with `403`.
+- **Methods:** `GET` to read, `POST` to create. Threads and posts cannot be edited or deleted.
 
 ---
 
@@ -22,15 +21,13 @@ Every successful response wraps its payload in `data`:
 Every error response has the same shape:
 
 ```json
-{ "error": { "code": "VALIDATION", "message": "Topic is required", "fields": { "topic": "Topic is required" } } }
+{ "error": { "code": "VALIDATION", "message": "topic is required" } }
 ```
 
 | HTTP status | `code` | When |
 |---|---|---|
-| `400` | `VALIDATION` | Missing or invalid input. `fields` maps each bad field to its message |
-| `400` | `BAD_JSON` | Request body is not valid JSON |
-| `403` | `FORBIDDEN` | Editing or deleting something you did not post |
-| `404` | `NOT_FOUND` | Unknown thread, reply, or route |
+| `400` | `VALIDATION` | Missing or invalid input |
+| `404` | `NOT_FOUND` | Unknown thread ID or route |
 | `500` | `SERVER` | Unexpected server error |
 
 The `message` is human-readable and safe to display to users.
@@ -61,7 +58,6 @@ The `message` is human-readable and safe to display to users.
 | `author` | string | Required, 1–40 characters |
 | `postCount` | number | Number of replies (server-managed) |
 | `lastActivityAt` | date | Creation time, or time of the latest reply (server-managed) |
-| `editedAt` | date or `null` | Time of the last edit |
 
 ### Post
 
@@ -73,7 +69,6 @@ A reply inside a thread.
   "threadId": "6730f1c2a9e4b1d2c3f40a11",
   "author": "sam",
   "body": "Third floor quiet zone",
-  "editedAt": null,
   "createdAt": "2026-11-10T23:41:00.000Z"
 }
 ```
@@ -82,7 +77,6 @@ A reply inside a thread.
 |---|---|---|
 | `body` | string | Required, 1–5000 characters (trimmed) |
 | `author` | string | Required, 1–40 characters |
-| `editedAt` | date or `null` | Time of the last edit |
 
 ---
 
@@ -131,30 +125,9 @@ Returns a thread and all of its posts, oldest first.
 
 **404** if the ID is malformed or the thread does not exist.
 
-### `PATCH /threads/:id`
-
-Edits a thread's topic and/or details and broadcasts `thread:updated`.
-
-```json
-{ "author": "will", "topic": "Best study spots (updated)", "body": "Falvey or the Connelly Center" }
-```
-
-**200 OK** → `{ "data": Thread }`
-**400** if neither `topic` nor `body` is given or a value is invalid · **403** if `author` is not the thread's author · **404** if the thread does not exist.
-
-### `DELETE /threads/:id`
-
-Deletes a thread and all of its replies, then broadcasts `thread:deleted`.
-
-```json
-{ "author": "will" }
-```
-
-**204 No Content** · **403** if `author` is not the thread's author · **404** if the thread does not exist.
-
 ### `POST /threads/:id/posts`
 
-Adds a reply, increments the thread's `postCount`, updates its `lastActivityAt`, broadcasts `post:new` to the thread's room and `thread:updated` to everyone.
+Adds a reply, increments the thread's `postCount`, updates its `lastActivityAt`, and broadcasts `post:new` to the thread's room.
 
 ```json
 { "author": "sam", "body": "Third floor quiet zone" }
@@ -162,27 +135,6 @@ Adds a reply, increments the thread's `postCount`, updates its `lastActivityAt`,
 
 **201 Created** → `{ "data": Post }`
 **400** if `author` or `body` is missing or too long · **404** if the thread does not exist.
-
-### `PATCH /posts/:id`
-
-Edits a reply and broadcasts `post:updated` to the thread's room.
-
-```json
-{ "author": "sam", "body": "Third floor quiet zone, by the windows" }
-```
-
-**200 OK** → `{ "data": Post }`
-**400** if `body` is missing or too long · **403** if `author` is not the reply's author · **404** if the reply does not exist.
-
-### `DELETE /posts/:id`
-
-Deletes a reply, decrements the thread's `postCount`, broadcasts `post:deleted` to the thread's room and `thread:updated` to everyone.
-
-```json
-{ "author": "sam" }
-```
-
-**204 No Content** · **403** if `author` is not the reply's author · **404** if the reply does not exist.
 
 ### `GET /health`
 
@@ -197,13 +149,9 @@ Socket.IO runs on the same host and port as the API (`http://localhost:4000`).
 | Event | Direction | Payload | Description |
 |---|---|---|---|
 | `thread:new` | server → all clients | `Thread` | A thread was created |
-| `thread:updated` | server → all clients | `Thread` | A thread was edited, or its reply count changed |
-| `thread:deleted` | server → all clients | `{ id }` | A thread was deleted |
 | `thread:join` | client → server | thread ID (string) | Start receiving replies for a thread |
 | `thread:leave` | client → server | thread ID (string) | Stop receiving replies for a thread |
 | `post:new` | server → clients in that thread | `Post` | A reply was posted |
-| `post:updated` | server → clients in that thread | `Post` | A reply was edited |
-| `post:deleted` | server → clients in that thread | `{ id, threadId }` | A reply was deleted |
 
 ### Client example
 
@@ -226,6 +174,7 @@ socket.emit("thread:leave", threadId);
 
 - **Deduplicate by `id`.** The author of a thread or post receives it twice: once in the POST response and once as a live event.
 - **Re-join after reconnecting.** Room membership is lost when a socket disconnects. On `connect`, emit `thread:join` again and re-fetch the thread to pick up events missed while offline.
+- **Feed counters are not live.** `post:new` goes only to clients in that thread's room, so a thread's `postCount` on the feed updates on the next `GET /threads`.
 
 ---
 
@@ -244,14 +193,4 @@ curl "http://localhost:4000/api/threads?limit=10"
 curl -X POST http://localhost:4000/api/threads/<id>/posts \
   -H "Content-Type: application/json" \
   -d '{"author":"sam","body":"Third floor quiet zone"}'
-
-# Edit a thread
-curl -X PATCH http://localhost:4000/api/threads/<id> \
-  -H "Content-Type: application/json" \
-  -d '{"author":"will","topic":"Best study spots (updated)"}'
-
-# Delete a reply
-curl -X DELETE http://localhost:4000/api/posts/<postId> \
-  -H "Content-Type: application/json" \
-  -d '{"author":"sam"}'
 ```

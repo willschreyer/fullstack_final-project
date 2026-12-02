@@ -2,7 +2,7 @@
 
 A real-time discussion board for the Villanova community. Users start **threads** on a topic, reply to them, and see new threads and replies appear live, with no page refresh.
 
-Built with **React**, **Node.js / Express**, **MongoDB Atlas**, and **Socket.IO**.
+Built with **React**, **Tailwind CSS**, **Node.js / Express**, **MongoDB Atlas**, and **Socket.IO**.
 
 ---
 
@@ -10,18 +10,17 @@ Built with **React**, **Node.js / Express**, **MongoDB Atlas**, and **Socket.IO*
 
 - **Threads**: start a conversation with a topic and optional details.
 - **Replies**: open a thread to read the full discussion and add to it.
-- **Edit and delete**: change or remove your own threads and replies.
-- **Validation**: forms are checked in the browser and again on the server, with messages under each field.
 - **Live updates**: new threads appear in everyone's feed instantly; replies appear for everyone viewing that thread.
+- **Paginated feed**: threads are sorted by most recent activity, with cursor-based "Load more".
 - **Display names**: lightweight identity with no sign-up; the name is stored in the browser.
 - **Resilient UI**: loading, empty, and error states; automatic recovery after a lost connection.
-- **Simple layout**: one column that works on phones and desktops, in Villanova navy and blue.
+- **Responsive**: single-column mobile layout, sidebar on desktop, Villanova navy and blue theme.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, Vite, plain CSS, React Router, socket.io-client |
+| Frontend | React 19, Vite, Tailwind CSS v4, React Router, socket.io-client |
 | Backend | Node.js, Express 5, Mongoose 9, Socket.IO 4 |
 | Database | MongoDB Atlas (in-memory MongoDB for local development) |
 
@@ -29,7 +28,7 @@ Built with **React**, **Node.js / Express**, **MongoDB Atlas**, and **Socket.IO*
 
 ```
  Browser (React, :5173)
-   │  REST  (CRUD)                   ┌──────────────────────────┐
+   │  REST  (create / read)          ┌──────────────────────────┐
    ├────────────────────────────────▶│  Express API   /api/*    │
    │                                 │                          │──▶ MongoDB Atlas
    │  WebSocket (live events)        │  Socket.IO     (same     │
@@ -37,7 +36,7 @@ Built with **React**, **Node.js / Express**, **MongoDB Atlas**, and **Socket.IO*
                                      └──────────── :4000 ───────┘
 ```
 
-All writes go through REST so validation lives in one place. After a write succeeds, the server broadcasts a Socket.IO event: thread events (`thread:new`, `thread:updated`, `thread:deleted`) go to all clients, and reply events (`post:new`, `post:updated`, `post:deleted`) go to clients in that thread's room.
+All writes go through REST so validation lives in one place. After a write succeeds, the server broadcasts a Socket.IO event: `thread:new` to all clients, and `post:new` to clients in that thread's room.
 
 ## Project structure
 
@@ -45,7 +44,7 @@ All writes go through REST so validation lives in one place. After a write succe
 fullstack_final-project/
 ├── backend/      Express + Socket.IO API      → backend/README.md
 │   └── API.md    Full API contract (REST + live events)
-└── frontend/     React client                 → frontend/README.md
+└── frontend/     React + Tailwind client      → frontend/README.md
 ```
 
 ## Getting started
