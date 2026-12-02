@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-nova-navy: #00205b;
+  --color-nova-navy-dark: #001540;
+  --color-nova-blue: #13b5ea;
+  --color-nova-gray: #f4f6fa;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html {
+  background-color: var(--color-nova-gray);
+}
+
+body {
+  @apply bg-nova-gray text-slate-800 font-sans antialiased;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-pop-in {
+  animation: pop-in 0.25s ease-out;
+}
